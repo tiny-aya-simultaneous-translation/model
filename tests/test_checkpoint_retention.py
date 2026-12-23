@@ -15,7 +15,7 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 import sys
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -29,16 +29,27 @@ def _load_ckpt():
     at import time, so the module loads on a CPU box / lightweight CI with no
     torch installed (the module defines no classes that subclass torch).
     """
-    if "torch" not in sys.modules:
-        sys.modules["torch"] = MagicMock()
     path = REPO / "src" / "training" / "checkpointing.py"
     spec = importlib.util.spec_from_file_location("checkpointing", path)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # This loader runs during collection, before the alignment tests import torch.
+    with patch.dict(sys.modules, torch=MagicMock()):
+        spec.loader.exec_module(mod)
     return mod
 
 
 ckpt = _load_ckpt()
+
+
+def test_checkpoint_loader_preserves_torch_import_state(tmp_path):
+    """A later test should see the same module or be free to import it."""
+    with patch.dict(sys.modules):
+        sys.modules.pop("torch", None)
+        _load_ckpt()
+        assert "torch" not in sys.modules
+        previous = sys.modules["torch"] = object()
+        _load_ckpt()
+        assert sys.modules["torch"] is previous
 
 
 def _make_ckpt_tree(root: pathlib.Path, steps, with_best=True):

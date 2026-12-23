@@ -16,9 +16,8 @@ Run: ``python -m pytest tests/test_wsd_scheduler.py -v``
 from __future__ import annotations
 
 import ast
+import importlib.util
 import pathlib
-import sys
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -39,10 +38,6 @@ class _FakeOpt:
 
 def _wsd(**kw):
     """Import the scheduler module torch-free (it never touches torch)."""
-    if "torch" not in sys.modules:
-        sys.modules["torch"] = MagicMock()
-    import importlib.util
-
     spec = importlib.util.spec_from_file_location(
         "sched_mod", REPO / "src" / "training" / "scheduler.py"
     )
