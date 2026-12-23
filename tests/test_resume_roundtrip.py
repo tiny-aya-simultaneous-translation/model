@@ -36,7 +36,7 @@ import json
 import pathlib
 import sys
 import types
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -47,11 +47,10 @@ _TRAIN_SRC = (REPO / "scripts" / "train_hierarchical.py").read_text()
 
 def _load_ckpt_torchfree():
     """Import checkpointing.py with a stub torch (pure-python units only)."""
-    if "torch" not in sys.modules:
-        sys.modules["torch"] = MagicMock()
     spec = importlib.util.spec_from_file_location("ckpt_torchfree", _CKPT_PATH)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    with patch.dict(sys.modules, torch=MagicMock()):
+        spec.loader.exec_module(mod)
     return mod
 
 

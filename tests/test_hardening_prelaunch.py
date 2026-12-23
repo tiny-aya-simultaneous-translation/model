@@ -20,7 +20,7 @@ import ast
 import importlib.util
 import pathlib
 import sys
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 _TRAIN = REPO / "scripts" / "train_hierarchical.py"
@@ -43,13 +43,11 @@ def _resolve():
 
 def _load_ckpt():
     """Import src/training/checkpointing.py with a stub `torch` (CPU-only CI)."""
-    for name in ("torch",):
-        if name not in sys.modules:
-            sys.modules[name] = MagicMock()
     path = REPO / "src" / "training" / "checkpointing.py"
     spec = importlib.util.spec_from_file_location("checkpointing_hardening", path)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    with patch.dict(sys.modules, torch=MagicMock()):
+        spec.loader.exec_module(mod)
     return mod
 
 
